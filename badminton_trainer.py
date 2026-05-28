@@ -15,9 +15,24 @@ MODEL_PATH = os.path.join(SCRIPT_DIR, "model.task") if SCRIPT_DIR.isascii() else
 FONT_PATH = r"C:\Windows\Fonts\msyh.ttc"
 CAM_ID = 0
 
-# ─── 颜色 ───
-GREEN=(0,255,0); RED=(0,0,255); YELLOW=(0,255,255); WHITE=(255,255,255)
-BLUE=(255,150,0); CYAN=(255,255,0); DARK=(30,30,30); ORANGE=(0,140,255); GRAY=(160,160,160)
+# ─── Dark Sport Pro 色板 ───
+BG_DARK = (26, 10, 10)        # #0a0a1a 深黑背景
+PANEL_BG = (45, 25, 20)       # rgba(20,25,45) 面板背景
+CYAN = (255, 229, 0)          # #00e5ff 主强调色 (BGR)
+CYAN_DIM = (180, 160, 0)      # 暗青色
+GREEN = (80, 175, 76)         # #4caf50 绿色 (BGR)
+GREEN_DIM = (60, 130, 55)     # 暗绿色
+RED = (60, 60, 230)           # #e63c3c 红色
+YELLOW = (0, 215, 255)        # #ffd700 金色
+WHITE = (255, 255, 255)
+GRAY = (160, 160, 160)
+GRAY_DIM = (80, 80, 80)
+DARK = (30, 30, 30)
+BLUE = (255, 150, 0)
+ORANGE = (0, 140, 255)
+TEXT_PRIMARY = (255, 255, 255)
+TEXT_SECONDARY = (160, 160, 160)
+TEXT_MUTED = (100, 100, 120)
 
 # ─── 关键点 ───
 LS,RS=11,12; LE,RE=13,14; LW,RW=15,16; LH,RH=23,24; LK,RK=25,26; LA,RA=27,28
