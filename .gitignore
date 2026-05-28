@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+*.egg
+dist/
+build/
+# PyInstaller-generated spec files (keep build.spec)
+badminton_trainer.spec
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Model file (large, download separately)
+model.task
+
+# Test screenshots
+test_*.png
+
+# Claude Code internal files
+.superpowers/
+docs/superpowers/
+
+# PyInstaller
+*.manifest
+*.exe
