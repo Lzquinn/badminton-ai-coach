@@ -149,6 +149,33 @@ def draw_rounded_rect(draw, xy, radius, fill=None, outline=None, width=1):
         draw.line([x1, y1 + r, x1, y2 - r], fill=outline, width=width)
         draw.line([x2, y1 + r, x2, y2 - r], fill=outline, width=width)
 
+
+class CacheManager:
+    def __init__(self):
+        self._cache = {}
+
+    def get(self, key):
+        return self._cache.get(key)
+
+    def set(self, key, value):
+        self._cache[key] = value
+
+    def invalidate(self, key=None):
+        if key is None:
+            self._cache.clear()
+        else:
+            self._cache.pop(key, None)
+
+    def get_or_compute(self, key, compute_fn):
+        """Return cached value or compute, cache, and return."""
+        val = self._cache.get(key)
+        if val is not None:
+            return val
+        val = compute_fn()
+        self._cache[key] = val
+        return val
+
+
 class App:
     def __init__(self, cam=0, video=None):
         self.cap = cv2.VideoCapture(video if video else cam, cv2.CAP_DSHOW)
