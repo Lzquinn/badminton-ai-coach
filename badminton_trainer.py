@@ -283,6 +283,62 @@ class UIRenderer:
         cv2.putText(frame, txt, (tx, ty), cv2.FONT_HERSHEY_SIMPLEX,
                     font_scale, TEXT_PRIMARY, 2, cv2.LINE_AA)
 
+    def render_menu_cat(self, w, h, selected_idx):
+        """Render layer 1: 7 category cards in a grid. Returns BGR numpy array."""
+        img = Image.new('RGB', (w, h), BG_DARK)
+        d = ImageDraw.Draw(img)
+
+        # Title
+        d.text((20, 12), "Badminton Trainer", font=self.ft_l, fill=CYAN)
+        d.text((20, 42), "Arrow keys to navigate  |  Enter to select  |  q to quit",
+               font=self.ft_s, fill=TEXT_MUTED)
+
+        # Grid: 3 columns, up to 3 rows
+        cols, rows = 3, 3
+        margin_x, margin_y = 30, 75
+        gap = 15
+        card_w = (w - 2 * margin_x - (cols - 1) * gap) // cols
+        card_h = 90
+
+        for cid in range(1, 8):
+            col = (cid - 1) % cols
+            row = (cid - 1) // cols
+            x = margin_x + col * (card_w + gap)
+            y = margin_y + row * (card_h + gap)
+            is_sel = (cid == selected_idx)
+            cat_name = CAT_NAMES[cid]
+            cat_color = CAT_COLORS[cid]
+            count = len([s for s in SKILLS if s["cid"] == cid])
+
+            # Card background
+            fill = (20, 25, 45) if not is_sel else (25, 35, 60)
+            border = cat_color if is_sel else (50, 55, 80)
+            border_w = 2 if is_sel else 1
+            draw_rounded_rect(d, [x, y, x + card_w, y + card_h], 8,
+                              fill=fill, outline=border, width=border_w)
+
+            # Category number
+            d.text((x + 12, y + 10), str(cid), font=self.ft_l,
+                   fill=cat_color if is_sel else TEXT_MUTED)
+
+            # Category name
+            d.text((x + 40, y + 12), cat_name, font=self.ft_m,
+                   fill=TEXT_PRIMARY if is_sel else TEXT_SECONDARY)
+
+            # Skill count
+            d.text((x + 40, y + 38), f"{count} skills", font=self.ft_s,
+                   fill=TEXT_MUTED)
+
+            # Accent line at bottom if selected
+            if is_sel:
+                d.line([x + 8, y + card_h - 6, x + card_w - 8, y + card_h - 6],
+                       fill=cat_color, width=2)
+
+        # Footer hint
+        d.text((20, h - 30), "1-7: Quick jump", font=self.ft_s, fill=TEXT_MUTED)
+
+        return cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
+
 
 class App:
     def __init__(self, cam=0, video=None):
