@@ -399,13 +399,16 @@ class UIRenderer:
 class App:
     def __init__(self, cam=0, video=None):
         self.cap = cv2.VideoCapture(video if video else cam, cv2.CAP_DSHOW)
-        self.win = "Badminton Trainer V2"
-        self.state = "menu"  # menu / train
-        self.selected = None
-        self.mode = 3
+        self.win = "Badminton Trainer"
+        # State: menu_cat / menu_action / train
+        self.state = "menu_cat"
+        self.cat_idx = 1          # selected category (1-7)
+        self.action_idx = 0       # selected action within category
+        self.selected = None      # current training skill
+        self.mode = 3             # 1=swing, 2=footwork, 3=both
         self.fullscreen = False
         self.mp_ts = 0
-        # 统计
+        # Stats
         self.swing_count = 0
         self.prev_wx = None
         self.in_swing = False
@@ -413,16 +416,122 @@ class App:
         self.prev_cy = None
         self.bounced = False
         self.center_hist = deque(maxlen=60)
-        # 字体
+        # Fonts
         self.ft_s = ImageFont.truetype(FONT_PATH, 14)
         self.ft_m = ImageFont.truetype(FONT_PATH, 18)
         self.ft_l = ImageFont.truetype(FONT_PATH, 24)
         self.ft_xl = ImageFont.truetype(FONT_PATH, 30)
-        # 菜单缓存
-        self.menu_cache = None
+        # Renderer
+        self.renderer = UIRenderer((self.ft_s, self.ft_m, self.ft_l, self.ft_xl))
+        # Menu cache dirty flag
         self.menu_dirty = True
-        self.num_buf = ""
-        self.num_time = 0
+        self.menu_cache = None
+        # Mode switch overlay
+        self.mode_switch_alpha = 0.0
+        self.mode_switch_time = 0
+        self.mode_switch_mode = 0
+
+    def handle_input(self, k):
+        """Process keyboard input. Returns False to quit, True to continue."""
+        now = time.time()
+
+        # ── Global keys ──
+        if k == ord('q'):
+            return False
+
+        if k == 27:  # Esc
+            if self.state == "menu_cat":
+                return False
+            elif self.state == "menu_action":
+                self.state = "menu_cat"
+                self.menu_dirty = True
+            elif self.state == "train":
+                self.state = "menu_cat"
+                self.menu_dirty = True
+            return True
+
+        if k == ord('f'):
+            self.fullscreen = not self.fullscreen
+            prop = cv2.WINDOW_FULLSCREEN if self.fullscreen else cv2.WINDOW_NORMAL
+            cv2.setWindowProperty(self.win, cv2.WND_PROP_FULLSCREEN, prop)
+            return True
+
+        if k == ord('m'):
+            if self.state == "train":
+                self.state = "menu_cat"
+            else:
+                if self.selected:
+                    self.state = "train"
+            self.menu_dirty = True
+            return True
+
+        if k == ord('s') and self.state == "train":
+            fn = f"badminton_{int(time.time())}.png"
+            self._screenshot_name = fn
+            return True
+
+        if k == ord('r') and self.state == "train":
+            self.swing_count = 0
+            self.steps = 0
+            self.prev_wx = None
+            self.prev_cy = None
+            self.center_hist.clear()
+            return True
+
+        # ── Menu category state ──
+        if self.state == "menu_cat":
+            # Arrow keys: OpenCV waitKeyEx returns different codes on different platforms
+            # Windows: 0x250000 (left), 0x260000 (up), 0x270000 (right), 0x280000 (down)
+            # Some builds: 2424832, 2490368, 2555904, 2621440
+            if k in (0x250000, 2424832):  # Left
+                self.cat_idx = max(1, self.cat_idx - 1)
+                self.menu_dirty = True
+            elif k in (0x270000, 2555904):  # Right
+                self.cat_idx = min(7, self.cat_idx + 1)
+                self.menu_dirty = True
+            elif k in (0x260000, 2490368):  # Up
+                self.cat_idx = max(1, self.cat_idx - 3)
+                self.menu_dirty = True
+            elif k in (0x280000, 2621440):  # Down
+                self.cat_idx = min(7, self.cat_idx + 3)
+                self.menu_dirty = True
+            elif k == 13 or k == 10:  # Enter
+                self.state = "menu_action"
+                self.action_idx = 0
+                self.menu_dirty = True
+            elif ord('1') <= k <= ord('7'):
+                self.cat_idx = k - ord('0')
+                self.state = "menu_action"
+                self.action_idx = 0
+                self.menu_dirty = True
+            return True
+
+        # ── Menu action state ──
+        if self.state == "menu_action":
+            cat_skills = [s for s in SKILLS if s["cid"] == self.cat_idx]
+            if k in (0x260000, 2490368):  # Up
+                self.action_idx = max(0, self.action_idx - 1)
+                self.menu_dirty = True
+            elif k in (0x280000, 2621440):  # Down
+                self.action_idx = min(len(cat_skills) - 1, self.action_idx + 1)
+                self.menu_dirty = True
+            elif k == 13 or k == 10:  # Enter
+                if 0 <= self.action_idx < len(cat_skills):
+                    self.selected = cat_skills[self.action_idx]
+                    self.state = "train"
+                    self.menu_dirty = True
+            return True
+
+        # ── Train state ──
+        if self.state == "train":
+            if ord('1') <= k <= ord('3'):
+                self.mode = k - ord('0')
+                self.mode_switch_alpha = 1.0
+                self.mode_switch_time = now
+                self.mode_switch_mode = self.mode
+            return True
+
+        return True
 
     def render_cn(self, img, x, y, text, font=None, color=(255,255,255)):
         """在OpenCV图像上渲染中文"""
