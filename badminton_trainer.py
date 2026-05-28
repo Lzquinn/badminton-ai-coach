@@ -654,206 +654,151 @@ class App:
         fps_n = 0
         fps_val = 0
 
-        print("Ready! Press m for menu, q to quit")
+        print("Ready! Arrow keys to navigate, Enter to select, q to quit")
 
         while True:
             ok, cf = self.cap.read()
             if ok and cf is not None and cf.size > 0:
-                frame = cf
+                frame = cf.copy()
             h, w, _ = frame.shape
 
             # FPS
             fps_n += 1
-            if time.time() - fps_t > 1:
-                fps_val = fps_n / (time.time() - fps_t)
+            dt = time.time() - fps_t
+            if dt > 1:
+                fps_val = fps_n / dt
                 fps_t = time.time()
                 fps_n = 0
 
-            # 姿态检测
-            self.mp_ts += 33
-            result = None
-            try:
-                rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                result = landmarker.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), self.mp_ts)
-            except:
-                pass
+            # ── State: Menu ──
+            if self.state in ("menu_cat", "menu_action"):
+                # Darken camera feed
+                dark = (frame * 0.15).astype(np.uint8)
 
-            # 骨骼 + 分析
-            if result and result.pose_landmarks and len(result.pose_landmarks) > 0:
-                lm = result.pose_landmarks[0]
-                self.draw_skeleton(frame, lm, w, h)
-
-                # 角度
-                rs = get_pt(lm,RS,w,h); re_ = get_pt(lm,RE,w,h); rw = get_pt(lm,RW,w,h)
-                ls = get_pt(lm,LS,w,h); le = get_pt(lm,LE,w,h); lw = get_pt(lm,LW,w,h)
-                lh = get_pt(lm,LH,w,h); rh = get_pt(lm,RH,w,h)
-                lk = get_pt(lm,LK,w,h); rk = get_pt(lm,RK,w,h)
-                la = get_pt(lm,LA,w,h); ra = get_pt(lm,RA,w,h)
-
-                r_ang = ang(rs, re_, rw)
-                lka = ang(lh, lk, la); rka = ang(rh, rk, ra)
-                avg_knee = (lka + rka) / 2
-
-                # 挥拍
-                speed = abs(rw[0] - self.prev_wx) if self.prev_wx is not None else 0
-                self.prev_wx = rw[0]
-                if speed > 150:
-                    if not self.in_swing:
-                        self.swing_count += 1
-                        self.in_swing = True
+                if self.state == "menu_cat":
+                    cache_key = f"menu_cat_{w}_{h}_{self.cat_idx}"
+                    if self.menu_dirty or self.renderer.cache.get(cache_key) is None:
+                        menu_img = self.renderer.render_menu_cat(w, h, self.cat_idx)
+                        self.renderer.cache.set(cache_key, menu_img)
+                        self.menu_dirty = False
+                    display = self.renderer.cache.get(cache_key)
                 else:
-                    self.in_swing = False
+                    cache_key = f"menu_act_{w}_{h}_{self.cat_idx}_{self.action_idx}"
+                    if self.menu_dirty or self.renderer.cache.get(cache_key) is None:
+                        menu_img = self.renderer.render_menu_action(w, h, self.cat_idx, self.action_idx)
+                        self.renderer.cache.set(cache_key, menu_img)
+                        self.menu_dirty = False
+                    display = self.renderer.cache.get(cache_key)
 
-                # 步伐
-                cx_ = (lh[0]+rh[0])//2; cy_ = (lh[1]+rh[1])//2
-                self.center_hist.append((cx_, cy_))
-                if self.prev_cy is not None:
-                    if abs(cy_ - self.prev_cy) > 5:
-                        if not self.bounced:
-                            self.steps += 1
-                            self.bounced = True
-                    else:
-                        self.bounced = False
-                self.prev_cy = cy_
-                mv = 0
-                if len(self.center_hist) >= 2:
-                    p_, c_ = self.center_hist[-2], self.center_hist[-1]
-                    mv = math.hypot(c_[0]-p_[0], c_[1]-p_[1])
+                # Blend menu over darkened camera
+                cv2.addWeighted(display, 0.9, dark, 0.1, 0, frame)
 
-                # 标准
-                e_lo = e_hi = k_lo = k_hi = None
-                if self.selected:
-                    if self.selected["e"]: e_lo, e_hi = self.selected["e"]
-                    if self.selected["k"]: k_lo, k_hi = self.selected["k"]
-
-                sc, clr, st = score_elbow(r_ang, e_lo, e_hi)
-                fc, fclr, fst = score_knee(avg_knee, k_lo, k_hi)
-
-                # 肘部角度弧线
-                a1 = int(math.degrees(math.atan2(rs[1]-re_[1], rs[0]-re_[0])))
-                a2 = int(math.degrees(math.atan2(rw[1]-re_[1], rw[0]-re_[0])))
-                cv2.ellipse(frame, re_, (30,30), 0, a1, a2, clr, 2)
-                cv2.putText(frame, f"{int(r_ang)}", (re_[0]+5, re_[1]-10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, clr, 2)
-
-                # 重心
-                if self.mode in (2,3):
-                    cv2.circle(frame, (cx_,cy_), 10, RED, -1)
-                    cv2.circle(frame, (cx_,cy_), 15, WHITE, 2)
-
-                # 训练面板
-                if self.state == "train":
-                    # 挥拍
-                    if self.mode in (1,3):
-                        cv2.rectangle(frame, (10,10), (280,150), DARK, -1)
-                        cv2.rectangle(frame, (10,10), (280,150), BLUE, 2)
-                        cv2.putText(frame, "Swing", (20,32), cv2.FONT_HERSHEY_SIMPLEX, 0.6, BLUE, 2)
-                        std = f"{e_lo}-{e_hi}" if e_lo else "Gen"
-                        cv2.putText(frame, f"Elbow: {int(r_ang)} deg [{std}]", (20,55), cv2.FONT_HERSHEY_SIMPLEX, 0.45, clr, 1)
-                        cv2.putText(frame, f"Score: {sc}/100  {st}", (20,75), cv2.FONT_HERSHEY_SIMPLEX, 0.45, clr, 1)
-                        cv2.putText(frame, f"Swings: {self.swing_count}  Speed: {int(speed)}", (20,95), cv2.FONT_HERSHEY_SIMPLEX, 0.45, WHITE, 1)
-                        # 进度条
-                        cv2.rectangle(frame, (20,115), (260,125), (60,60,60), -1)
-                        bw = int(240 * sc / 100)
-                        if bw > 0: cv2.rectangle(frame, (20,115), (20+bw,125), clr, -1)
-                        cv2.rectangle(frame, (20,115), (260,125), WHITE, 1)
-
-                    # 步伐
-                    if self.mode in (2,3):
-                        yo = 160 if self.mode == 3 else 10
-                        cv2.rectangle(frame, (10,yo), (280,yo+130), DARK, -1)
-                        cv2.rectangle(frame, (10,yo), (280,yo+130), GREEN, 2)
-                        cv2.putText(frame, "Footwork", (20,yo+22), cv2.FONT_HERSHEY_SIMPLEX, 0.6, GREEN, 2)
-                        std = f"{k_lo}-{k_hi}" if k_lo else "Gen"
-                        cv2.putText(frame, f"Knee: {int(avg_knee)} deg [{std}]", (20,yo+45), cv2.FONT_HERSHEY_SIMPLEX, 0.45, fclr, 1)
-                        cv2.putText(frame, f"Score: {fc}/100  {fst}", (20,yo+65), cv2.FONT_HERSHEY_SIMPLEX, 0.45, fclr, 1)
-                        cv2.putText(frame, f"Steps: {self.steps}  Move: {int(mv)}", (20,yo+85), cv2.FONT_HERSHEY_SIMPLEX, 0.45, WHITE, 1)
-                        # 进度条
-                        cv2.rectangle(frame, (20,yo+105), (260,yo+115), (60,60,60), -1)
-                        bw = int(240 * fc / 100)
-                        if bw > 0: cv2.rectangle(frame, (20,yo+105), (20+bw,yo+115), fclr, -1)
-                        cv2.rectangle(frame, (20,yo+105), (260,yo+115), WHITE, 1)
-
-                    # 右侧评分条
-                    bx = w - 70
-                    cv2.rectangle(frame, (bx,50), (bx+35,250), DARK, -1)
-                    fh = int(200 * sc / 100)
-                    if fh > 0: cv2.rectangle(frame, (bx, 250-fh), (bx+35, 250), clr, -1)
-                    if e_lo and e_hi:
-                        g_lo = max(0, (e_lo-80)/120); g_hi = min(1, (e_hi-80)/120)
-                        gy_lo = 250 - int(200*g_hi); gy_hi = 250 - int(200*g_lo)
-                        cv2.rectangle(frame, (bx-2,gy_lo), (bx+37,gy_hi), GREEN, 2)
-                    cv2.rectangle(frame, (bx,50), (bx+35,250), WHITE, 2)
-                    cv2.putText(frame, str(sc), (bx+2,45), cv2.FONT_HERSHEY_SIMPLEX, 0.7, clr, 2)
-
-                    # 当前动作名
-                    if self.selected:
-                        txt = f">> {self.selected['name']} <<"
-                        cv2.putText(frame, txt, (w//2-60, h-15), cv2.FONT_HERSHEY_SIMPLEX, 0.5, YELLOW, 2)
-                        # 中文名
-                        frame = self.render_cn(frame, w//2-60, h-40, self.selected["name"], self.ft_m, (255,230,80))
-
-            # 菜单
-            if self.state == "menu":
-                if self.menu_dirty or self.menu_cache is None or self.menu_cache.shape[:2] != (h, w):
-                    self.menu_cache = self.build_menu(w, h)
-                    self.menu_dirty = False
-                # 混合
-                cv2.addWeighted(self.menu_cache, 0.85, frame, 0.15, 0, frame)
-
-            # 状态栏
-            nm = {1:"Swing",2:"Footwork",3:"Both"}
-            cv2.putText(frame, f"FPS:{int(fps_val)} | {nm[self.mode]} | m=menu f=full q=quit", (10, h-8), cv2.FONT_HERSHEY_SIMPLEX, 0.35, GRAY, 1)
-
-            cv2.imshow(self.win, frame)
-
-            # 按键
-            k = cv2.waitKey(1) & 0xFF
-            if k == ord('q') or k == 27:
-                break
-            elif k == ord('f'):
-                self.fullscreen = not self.fullscreen
-                prop = cv2.WINDOW_FULLSCREEN if self.fullscreen else cv2.WINDOW_NORMAL
-                cv2.setWindowProperty(self.win, cv2.WND_PROP_FULLSCREEN, prop)
-            elif k == ord('m'):
-                self.state = "menu" if self.state != "menu" else "train"
-                self.menu_dirty = True
-            elif k == ord('s'):
-                fn = f"badminton_{int(time.time())}.png"
-                cv2.imwrite(fn, frame)
-                print(f"Saved: {fn}")
-            elif k == ord('r'):
-                self.swing_count = 0; self.steps = 0; self.prev_wx = None; self.prev_cy = None
-                self.center_hist.clear()
-                print("Reset")
-            elif k == 13 or k == 10:  # Enter
-                if self.selected and self.state == "menu":
-                    self.state = "train"
-                    self.menu_dirty = True
-                    print(f"Training: {self.selected['name']}")
-            elif k == ord('0'):
-                self.selected = None
-                self.state = "train"
-                self.menu_dirty = True
-                print("Cleared")
-            elif self.state == "menu" and ord('0') <= k <= ord('9'):
-                now = time.time()
-                if now - self.num_time > 1.5:
-                    self.num_buf = ""
-                self.num_time = now
-                self.num_buf += chr(k)
-                self.menu_dirty = True
+            # ── State: Train ──
+            elif self.state == "train":
+                # Pose detection
+                self.mp_ts += 33
+                result = None
                 try:
-                    n = int(self.num_buf)
-                    if 1 <= n <= len(SKILLS):
-                        self.selected = SKILLS[n-1]
-                        if n >= 10 or len(self.num_buf) >= 2:
-                            self.num_buf = ""
-                        print(f"Selected: {self.selected['name']}")
+                    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                    result = landmarker.detect_for_video(
+                        mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), self.mp_ts)
                 except:
                     pass
-            elif self.state == "train" and ord('1') <= k <= ord('3'):
-                self.mode = k - ord('0')
-                print(f"Mode: {nm[self.mode]}")
+
+                if result and result.pose_landmarks and len(result.pose_landmarks) > 0:
+                    lm = result.pose_landmarks[0]
+
+                    # Draw skeleton
+                    self.renderer.draw_skeleton(frame, lm, w, h)
+
+                    # Calculate angles
+                    rs = get_pt(lm, RS, w, h)
+                    re_ = get_pt(lm, RE, w, h)
+                    rw = get_pt(lm, RW, w, h)
+                    lh = get_pt(lm, LH, w, h)
+                    rh = get_pt(lm, RH, w, h)
+                    lk = get_pt(lm, LK, w, h)
+                    rk = get_pt(lm, RK, w, h)
+                    la = get_pt(lm, LA, w, h)
+                    ra = get_pt(lm, RA, w, h)
+
+                    r_ang = ang(rs, re_, rw)
+                    lka = ang(lh, lk, la)
+                    rka = ang(rh, rk, ra)
+                    avg_knee = (lka + rka) / 2
+
+                    # Swing detection
+                    speed = abs(rw[0] - self.prev_wx) if self.prev_wx is not None else 0
+                    self.prev_wx = rw[0]
+                    if speed > 150:
+                        if not self.in_swing:
+                            self.swing_count += 1
+                            self.in_swing = True
+                    else:
+                        self.in_swing = False
+
+                    # Step detection
+                    cx_ = (lh[0] + rh[0]) // 2
+                    cy_ = (lh[1] + rh[1]) // 2
+                    self.center_hist.append((cx_, cy_))
+                    if self.prev_cy is not None:
+                        if abs(cy_ - self.prev_cy) > 5:
+                            if not self.bounced:
+                                self.steps += 1
+                                self.bounced = True
+                        else:
+                            self.bounced = False
+                    self.prev_cy = cy_
+
+                    # Scoring
+                    e_lo = e_hi = k_lo = k_hi = None
+                    if self.selected:
+                        if self.selected["e"]:
+                            e_lo, e_hi = self.selected["e"]
+                        if self.selected["k"]:
+                            k_lo, k_hi = self.selected["k"]
+
+                    sc, eclr, _ = score_elbow(r_ang, e_lo, e_hi)
+                    fc, kclr, _ = score_knee(avg_knee, k_lo, k_hi)
+
+                    # Angle labels near joints
+                    self.renderer.render_angle_label(frame, re_, r_ang, eclr)
+                    self.renderer.render_angle_label(frame, lk, lka, kclr)
+                    self.renderer.render_angle_label(frame, rk, rka, kclr)
+
+                    # Center of gravity
+                    if self.mode in (2, 3):
+                        cv2.circle(frame, (cx_, cy_), 6, RED, -1)
+
+                    # HUD
+                    action_name = self.selected["name"] if self.selected else "Free"
+                    stats = (self.swing_count, self.steps, fps_val)
+                    self.renderer.render_hud(frame, action_name, r_ang, avg_knee,
+                                             sc, fc, eclr, kclr, stats, w, h)
+
+                # Mode switch overlay
+                if self.mode_switch_alpha > 0:
+                    elapsed = time.time() - self.mode_switch_time
+                    if elapsed < 1.0:
+                        self.mode_switch_alpha = max(0, 1.0 - elapsed / 1.0)
+                        self.renderer.render_mode_switch(frame, self.mode_switch_mode,
+                                                         self.mode_switch_alpha, w, h)
+                    else:
+                        self.mode_switch_alpha = 0
+
+            # ── Show ──
+            cv2.imshow(self.win, frame)
+
+            # ── Input ──
+            k = cv2.waitKeyEx(1) & 0xFFFFFFFF
+            if not self.handle_input(k):
+                break
+
+            # Screenshot
+            if hasattr(self, '_screenshot_name') and self._screenshot_name:
+                cv2.imwrite(self._screenshot_name, frame)
+                print(f"Saved: {self._screenshot_name}")
+                self._screenshot_name = None
 
         landmarker.close()
         self.cap.release()
