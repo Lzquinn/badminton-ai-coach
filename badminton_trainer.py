@@ -109,6 +109,30 @@ def score_knee(a,lo,hi):
     if 120<=a<=170: return 75,YELLOW,"Bend"
     return 40,RED,"Straight"
 
+def draw_rounded_rect(draw, xy, radius, fill=None, outline=None, width=1):
+    """Draw a rounded rectangle on a PIL ImageDraw."""
+    x1, y1, x2, y2 = xy
+    r = min(radius, (x2 - x1) // 2, (y2 - y1) // 2)
+    if r < 1:
+        draw.rectangle(xy, fill=fill, outline=outline, width=width)
+        return
+    # Corners
+    draw.pieslice([x1, y1, x1 + 2*r, y1 + 2*r], 180, 270, fill=fill, outline=outline, width=width)
+    draw.pieslice([x2 - 2*r, y1, x2, y1 + 2*r], 270, 360, fill=fill, outline=outline, width=width)
+    draw.pieslice([x1, y2 - 2*r, x1 + 2*r, y2], 90, 180, fill=fill, outline=outline, width=width)
+    draw.pieslice([x2 - 2*r, y2 - 2*r, x2, y2], 0, 90, fill=fill, outline=outline, width=width)
+    # Edges
+    draw.rectangle([x1 + r, y1, x2 - r, y1 + r], fill=fill)
+    draw.rectangle([x1 + r, y2 - r, x2 - r, y2], fill=fill)
+    draw.rectangle([x1, y1 + r, x1 + r, y2 - r], fill=fill)
+    draw.rectangle([x2 - r, y1 + r, x2, y2 - r], fill=fill)
+    # Center
+    draw.rectangle([x1 + r, y1 + r, x2 - r, y2 - r], fill=fill)
+    if outline:
+        draw.line([x1 + r, y1, x2 - r, y1], fill=outline, width=width)
+        draw.line([x1 + r, y2, x2 - r, y2], fill=outline, width=width)
+        draw.line([x1, y1 + r, x1, y2 - r], fill=outline, width=width)
+        draw.line([x2, y1 + r, x2, y2 - r], fill=outline, width=width)
 
 class App:
     def __init__(self, cam=0, video=None):
