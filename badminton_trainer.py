@@ -339,6 +339,62 @@ class UIRenderer:
 
         return cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
 
+    def render_menu_action(self, w, h, cat_id, selected_idx):
+        """Render layer 2: action list within a category. Returns BGR numpy array."""
+        img = Image.new('RGB', (w, h), BG_DARK)
+        d = ImageDraw.Draw(img)
+
+        cat_name = CAT_NAMES[cat_id]
+        cat_color = CAT_COLORS[cat_id]
+        cat_skills = [s for s in SKILLS if s["cid"] == cat_id]
+
+        # Header
+        d.text((20, 12), "< Esc", font=self.ft_s, fill=TEXT_MUTED)
+        d.text((100, 10), f"{cat_name}  ({len(cat_skills)} skills)", font=self.ft_l, fill=cat_color)
+        d.line([20, 42, w - 20, 42], fill=(40, 45, 65), width=1)
+
+        # Action list
+        y = 55
+        for i, s in enumerate(cat_skills):
+            is_sel = (i == selected_idx)
+            row_h = 36
+
+            # Highlight background
+            if is_sel:
+                draw_rounded_rect(d, [15, y - 2, w - 15, y + row_h - 2], 6,
+                                  fill=(25, 35, 60))
+
+            # Skill name
+            name_color = TEXT_PRIMARY if is_sel else TEXT_SECONDARY
+            d.text((30, y + 4), s["name"], font=self.ft_m, fill=name_color)
+
+            # Angle standards
+            std_parts = []
+            if s["e"]:
+                std_parts.append(f"Elbow: {s['e'][0]}-{s['e'][1]}")
+            if s["k"]:
+                std_parts.append(f"Knee: {s['k'][0]}-{s['k'][1]}")
+            if std_parts:
+                d.text((250, y + 6), "  |  ".join(std_parts), font=self.ft_s, fill=TEXT_MUTED)
+
+            # Selection indicator
+            if is_sel:
+                d.text((20, y + 4), ">", font=self.ft_m, fill=CYAN)
+
+            y += row_h
+
+        # Footer
+        d.text((20, h - 30), "Enter: Start training  |  Up/Down: Navigate  |  Esc: Back",
+               font=self.ft_s, fill=TEXT_MUTED)
+
+        # Selected skill detail at bottom
+        if 0 <= selected_idx < len(cat_skills):
+            s = cat_skills[selected_idx]
+            d.line([20, h - 55, w - 20, h - 55], fill=(40, 45, 65), width=1)
+            d.text((20, h - 50), f"Selected: {s['name']}", font=self.ft_m, fill=CYAN)
+
+        return cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
+
 
 class App:
     def __init__(self, cam=0, video=None):
