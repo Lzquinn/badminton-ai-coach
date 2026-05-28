@@ -189,12 +189,12 @@ class UIRenderer:
         overlay = frame.copy()
         for a_, b_ in segs:
             p1, p2 = get_pt(lm, a_, w, h), get_pt(lm, b_, w, h)
-            cv2.line(overlay, p1, p2, CYAN, 2)
-        cv2.addWeighted(overlay, 0.5, frame, 0.5, 0, frame)
+            cv2.line(overlay, p1, p2, CYAN, 4)
+        cv2.addWeighted(overlay, 0.7, frame, 0.3, 0, frame)
         # Joint dots
-        for k_ in [RS,RE,RW,LS,LE,LW,LH,RH,LK,RK,LA,RA]:
-            p = get_pt(lm, k_, w, h)
-            cv2.circle(frame, p, 3, WHITE, -1)
+        for idx in [RS,RE,RW,LS,LE,LW,LH,RH,LK,RK,LA,RA]:
+            p = get_pt(lm, idx, w, h)
+            cv2.circle(frame, p, 8, CYAN, -1)
 
     def render_angle_label(self, frame, point, angle, color):
         """Draw floating angle label near a joint."""
@@ -620,6 +620,9 @@ class App:
                     rs = get_pt(lm, RS, w, h)
                     re_ = get_pt(lm, RE, w, h)
                     rw = get_pt(lm, RW, w, h)
+                    ls = get_pt(lm, LS, w, h)
+                    le = get_pt(lm, LE, w, h)
+                    lw = get_pt(lm, LW, w, h)
                     lh = get_pt(lm, LH, w, h)
                     rh = get_pt(lm, RH, w, h)
                     lk = get_pt(lm, LK, w, h)
@@ -628,6 +631,8 @@ class App:
                     ra = get_pt(lm, RA, w, h)
 
                     r_ang = ang(rs, re_, rw)
+                    lea = ang(ls, le, lw)       # 左肩-左肘-左手腕
+                    shoulder_arm = ang(rs, ls, re)  # 右肩-左肩-右肘
                     lka = ang(lh, lk, la)
                     rka = ang(rh, rk, ra)
                     avg_knee = (lka + rka) / 2
@@ -668,6 +673,8 @@ class App:
 
                     # Angle labels near joints
                     self.renderer.render_angle_label(frame, re_, r_ang, eclr)
+                    self.renderer.render_angle_label(frame, le, lea, eclr)
+                    self.renderer.render_angle_label(frame, ls, shoulder_arm, CYAN)
                     self.renderer.render_angle_label(frame, lk, lka, kclr)
                     self.renderer.render_angle_label(frame, rk, rka, kclr)
 
