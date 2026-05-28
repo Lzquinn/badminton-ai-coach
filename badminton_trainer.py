@@ -146,10 +146,10 @@ def score_action(right_elbow, left_elbow, shoulder_arm, right_knee, left_knee, a
             return 100 if (right_ok and left_ok) else 0
         return 0
     else:
-        # 肘部、肩臂和膝盖都要符合
-        elbow_ok = (e_lo <= right_elbow <= e_hi) and (e_lo <= left_elbow <= e_hi) if e_lo and e_hi else False
-        shoulder_ok = (sa_lo <= shoulder_arm <= sa_hi) if sa_lo and sa_hi else False
-        knee_ok = (k_lo <= right_knee <= k_hi) and (k_lo <= left_knee <= k_hi) if k_lo and k_hi else False
+        # 肘部、肩臂和膝盖都要符合（None 表示该标准不适用，视为通过）
+        elbow_ok = (e_lo <= right_elbow <= e_hi) and (e_lo <= left_elbow <= e_hi) if (e_lo is not None and e_hi is not None) else True
+        shoulder_ok = (sa_lo <= shoulder_arm <= sa_hi) if (sa_lo is not None and sa_hi is not None) else True
+        knee_ok = (k_lo <= right_knee <= k_hi) and (k_lo <= left_knee <= k_hi) if (k_lo is not None and k_hi is not None) else True
         return 100 if (elbow_ok and shoulder_ok and knee_ok) else 0
 
 def draw_rounded_rect(draw, xy, radius, fill=None, outline=None, width=1):
