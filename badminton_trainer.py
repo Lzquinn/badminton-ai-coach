@@ -96,13 +96,13 @@ for i,(cid,cname,name,e,k,sa) in enumerate(DB):
 CAT_NAMES = {1:"握拍与球感",2:"步伐体系",3:"发球技术",4:"前场技术",5:"后场技术",6:"战术意识",7:"运动素质"}
 CAT_COLORS = {1:(80,200,120),2:(80,160,255),3:(255,180,60),4:(180,100,220),5:(255,90,80),6:(100,120,220),7:(160,130,100)}
 
-# ─── 成就配置 ───
+# ─── 成就配置 (BGR format for OpenCV) ───
 ACHIEVEMENTS = {
-    5: {"name": "初学者", "badge": "bronze", "color": (205, 127, 50)},
+    5: {"name": "初学者", "badge": "bronze", "color": (50, 127, 205)},
     10: {"name": "熟练者", "badge": "silver", "color": (192, 192, 192)},
-    20: {"name": "专家", "badge": "gold", "color": (255, 215, 0)},
-    50: {"name": "大师", "badge": "platinum", "color": (229, 228, 226)},
-    100: {"name": "传奇", "badge": "diamond", "color": (185, 242, 255)}
+    20: {"name": "专家", "badge": "gold", "color": (0, 215, 255)},
+    50: {"name": "大师", "badge": "platinum", "color": (226, 228, 229)},
+    100: {"name": "传奇", "badge": "diamond", "color": (255, 242, 185)}
 }
 
 # ─── 工具 ───
