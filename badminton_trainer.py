@@ -204,6 +204,64 @@ class UIRenderer:
         cv2.rectangle(frame, (x - 2, y - 2), (x + 30, y + 16), (20, 20, 35), -1)
         cv2.putText(frame, txt, (x, y + 12), cv2.FONT_HERSHEY_SIMPLEX, 0.4, color, 1, cv2.LINE_AA)
 
+    def _draw_score_bar(self, frame, x, y, w, score, color):
+        """Draw a thin score progress bar."""
+        # Background
+        cv2.rectangle(frame, (x, y), (x + w, y + 3), GRAY_DIM, -1)
+        # Fill
+        fill_w = int(w * score / 100)
+        if fill_w > 0:
+            cv2.rectangle(frame, (x, y), (x + fill_w, y + 3), color, -1)
+
+    def render_hud(self, frame, action_name, elbow_angle, knee_angle,
+                   elbow_score, knee_score, elbow_clr, knee_clr, stats, w, h):
+        """Render minimal HUD overlay — top-left angles, bottom-right stats."""
+        # ── Top-left panel: angles + scores ──
+        panel_w, panel_h = 180, 100
+        overlay = frame.copy()
+        cv2.rectangle(overlay, (10, 10), (10 + panel_w, 10 + panel_h), (30, 15, 10), -1)
+        cv2.addWeighted(overlay, 0.7, frame, 0.3, 0, frame)
+        # Border
+        cv2.rectangle(frame, (10, 10), (10 + panel_w, 10 + panel_h), CYAN_DIM, 1)
+
+        # Action name
+        cv2.putText(frame, action_name[:12], (18, 28),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.4, TEXT_SECONDARY, 1, cv2.LINE_AA)
+
+        # Elbow
+        cv2.putText(frame, f"Elbow", (18, 48),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.35, TEXT_MUTED, 1, cv2.LINE_AA)
+        cv2.putText(frame, f"{int(elbow_angle)}", (65, 52),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, elbow_clr, 2, cv2.LINE_AA)
+        self._draw_score_bar(frame, 105, 44, 75, elbow_score, elbow_clr)
+        cv2.putText(frame, f"{elbow_score}", (105, 58),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.3, elbow_clr, 1, cv2.LINE_AA)
+
+        # Knee
+        cv2.putText(frame, f"Knee", (18, 75),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.35, TEXT_MUTED, 1, cv2.LINE_AA)
+        cv2.putText(frame, f"{int(knee_angle)}", (65, 79),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, knee_clr, 2, cv2.LINE_AA)
+        self._draw_score_bar(frame, 105, 71, 75, knee_score, knee_clr)
+        cv2.putText(frame, f"{knee_score}", (105, 85),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.3, knee_clr, 1, cv2.LINE_AA)
+
+        # ── Bottom-right panel: stats ──
+        sx = w - 130
+        sy = h - 70
+        overlay2 = frame.copy()
+        cv2.rectangle(overlay2, (sx, sy), (w - 10, h - 10), (30, 15, 10), -1)
+        cv2.addWeighted(overlay2, 0.7, frame, 0.3, 0, frame)
+        cv2.rectangle(frame, (sx, sy), (w - 10, h - 10), CYAN_DIM, 1)
+
+        swings, steps, fps = stats
+        cv2.putText(frame, f"Swing: {swings}", (sx + 8, sy + 20),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.4, TEXT_PRIMARY, 1, cv2.LINE_AA)
+        cv2.putText(frame, f"Step: {steps}", (sx + 8, sy + 40),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.4, TEXT_PRIMARY, 1, cv2.LINE_AA)
+        cv2.putText(frame, f"FPS: {int(fps)}", (sx + 8, sy + 56),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.3, TEXT_MUTED, 1, cv2.LINE_AA)
+
 
 class App:
     def __init__(self, cam=0, video=None):
