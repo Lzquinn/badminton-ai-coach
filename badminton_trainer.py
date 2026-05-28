@@ -164,7 +164,7 @@ def score_knee(a,lo,hi):
     if 120<=a<=170: return 75,YELLOW,"Bend"
     return 40,RED,"Straight"
 
-def score_action(right_elbow, left_elbow, shoulder_arm, right_knee, left_knee, action):
+def score_action(right_elbow, left_elbow, shoulder_arm_right, shoulder_arm_left, right_knee, left_knee, action):
     """根据动作类型和角度标准计算评分"""
     e_lo, e_hi = action["e"] if action["e"] else (None, None)  # 肘部标准
     k_lo, k_hi = action["k"] if action["k"] else (None, None)  # 膝盖标准
@@ -188,7 +188,7 @@ def score_action(right_elbow, left_elbow, shoulder_arm, right_knee, left_knee, a
     else:
         # 肘部、肩臂和膝盖都要符合（None 表示该标准不适用，视为通过）
         elbow_ok = (e_lo <= right_elbow <= e_hi) and (e_lo <= left_elbow <= e_hi) if (e_lo is not None and e_hi is not None) else True
-        shoulder_ok = (sa_lo <= shoulder_arm <= sa_hi) if (sa_lo is not None and sa_hi is not None) else True
+        shoulder_ok = ((sa_lo <= shoulder_arm_right <= sa_hi) and (sa_lo <= shoulder_arm_left <= sa_hi)) if (sa_lo is not None and sa_hi is not None) else True
         knee_ok = (k_lo <= right_knee <= k_hi) and (k_lo <= left_knee <= k_hi) if (k_lo is not None and k_hi is not None) else True
         return 100 if (elbow_ok and shoulder_ok and knee_ok) else 0
 
@@ -291,7 +291,7 @@ class UIRenderer:
     def render_hud(self, frame, action_name, angles, scores, stats, w, h):
         """Render minimal HUD overlay — left-top angles, left-bottom combo, right-bottom stats."""
         # ── Left-top panel: action name + angles ──
-        panel_w, panel_h = 200, 180
+        panel_w, panel_h = 200, 210  # 增加高度以显示更多角度
         overlay = frame.copy()
         cv2.rectangle(overlay, (10, 10), (10 + panel_w, 10 + panel_h), (30, 15, 10), -1)
         cv2.addWeighted(overlay, 0.7, frame, 0.3, 0, frame)
@@ -312,20 +312,26 @@ class UIRenderer:
         self._draw_score_bar(frame, 18, 82, 150, scores['left_elbow'],
                              GREEN if scores['left_elbow'] == 100 else RED)
 
-        # Shoulder-arm
-        cv2.putText(frame, f"Shoulder: {int(angles['shoulder_arm'])}", (18, 102),
+        # Right shoulder-arm
+        cv2.putText(frame, f"R.Shoulder: {int(angles['shoulder_arm_right'])}", (18, 102),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.35, TEXT_MUTED, 1, cv2.LINE_AA)
-        self._draw_score_bar(frame, 18, 109, 150, scores['shoulder_arm'],
-                             GREEN if scores['shoulder_arm'] == 100 else RED)
+        self._draw_score_bar(frame, 18, 109, 150, scores['shoulder_arm_right'],
+                             GREEN if scores['shoulder_arm_right'] == 100 else RED)
+
+        # Left shoulder-arm
+        cv2.putText(frame, f"L.Shoulder: {int(angles['shoulder_arm_left'])}", (18, 129),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.35, TEXT_MUTED, 1, cv2.LINE_AA)
+        self._draw_score_bar(frame, 18, 136, 150, scores['shoulder_arm_left'],
+                             GREEN if scores['shoulder_arm_left'] == 100 else RED)
 
         # Right knee
-        cv2.putText(frame, f"R.Knee: {int(angles['right_knee'])}", (18, 129),
+        cv2.putText(frame, f"R.Knee: {int(angles['right_knee'])}", (18, 159),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.35, TEXT_MUTED, 1, cv2.LINE_AA)
-        self._draw_score_bar(frame, 18, 136, 150, scores['right_knee'],
+        self._draw_score_bar(frame, 18, 166, 150, scores['right_knee'],
                              GREEN if scores['right_knee'] == 100 else RED)
 
         # Left knee
-        cv2.putText(frame, f"L.Knee: {int(angles['left_knee'])}", (18, 156),
+        cv2.putText(frame, f"L.Knee: {int(angles['left_knee'])}", (18, 189),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.35, TEXT_MUTED, 1, cv2.LINE_AA)
         self._draw_score_bar(frame, 18, 163, 150, scores['left_knee'],
                              GREEN if scores['left_knee'] == 100 else RED)
@@ -838,7 +844,8 @@ class App:
 
                     r_ang = ang(rs, re_, rw)
                     lea = ang(ls, le, lw)       # 左肩-左肘-左手腕
-                    shoulder_arm = ang(rs, ls, re_)  # 右肩-左肩-右肘
+                    shoulder_arm_right = ang(rs, ls, re_)  # 右肩-左肩-右肘
+                    shoulder_arm_left = ang(ls, rs, le)    # 左肩-右肩-左肘
                     lka = ang(lh, lk, la)
                     rka = ang(rh, rk, ra)
                     avg_knee = (lka + rka) / 2
@@ -878,7 +885,9 @@ class App:
 
                     sc_re, eclr, _ = score_elbow(r_ang, e_lo, e_hi)
                     sc_le, _, _ = score_elbow(lea, e_lo, e_hi)
-                    sc_sa, _, _ = score_elbow(shoulder_arm, sa_lo, sa_hi)
+                    sc_sa_right, _, _ = score_elbow(shoulder_arm_right, sa_lo, sa_hi)
+                    sc_sa_left, _, _ = score_elbow(shoulder_arm_left, sa_lo, sa_hi)
+                    sc_sa = min(sc_sa_right, sc_sa_left)  # 取较低分
                     sc_rk, kclr, _ = score_knee(rka, k_lo, k_hi)
                     sc_lk, _, _ = score_knee(lka, k_lo, k_hi)
                     sc = sc_re
@@ -886,7 +895,7 @@ class App:
 
                     # Combo scoring using score_action
                     if self.selected:
-                        action_score = score_action(r_ang, lea, shoulder_arm, rka, lka, self.selected)
+                        action_score = score_action(r_ang, lea, shoulder_arm_right, shoulder_arm_left, rka, lka, self.selected)
                         if action_score == 100:  # 符合标准
                             self.combo_count += 1
                             self.total_correct += 1
@@ -916,7 +925,8 @@ class App:
                     # Angle labels near joints
                     self.renderer.render_angle_label(frame, re_, r_ang, eclr)
                     self.renderer.render_angle_label(frame, le, lea, eclr)
-                    self.renderer.render_angle_label(frame, ls, shoulder_arm, CYAN)
+                    self.renderer.render_angle_label(frame, rs, shoulder_arm_right, CYAN)
+                    self.renderer.render_angle_label(frame, ls, shoulder_arm_left, CYAN)
                     self.renderer.render_angle_label(frame, lk, lka, kclr)
                     self.renderer.render_angle_label(frame, rk, rka, kclr)
 
@@ -929,14 +939,16 @@ class App:
                     angles = {
                         'right_elbow': r_ang,
                         'left_elbow': lea,
-                        'shoulder_arm': shoulder_arm,
+                        'shoulder_arm_right': shoulder_arm_right,
+                        'shoulder_arm_left': shoulder_arm_left,
                         'right_knee': rka,
                         'left_knee': lka
                     }
                     scores = {
                         'right_elbow': sc_re,
                         'left_elbow': sc_le,
-                        'shoulder_arm': sc_sa,
+                        'shoulder_arm_right': sc_sa_right,
+                        'shoulder_arm_left': sc_sa_left,
                         'right_knee': sc_rk,
                         'left_knee': sc_lk
                     }

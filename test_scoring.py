@@ -16,27 +16,27 @@ def test_score_action_grip():
     """测试握拍类动作计分"""
     action = {"cat": "握拍与球感", "e": (140,170), "k": None, "sa": None}
     # 肘部在标准范围内
-    assert score_action(155, 155, 0, 0, 0, action) == 100
+    assert score_action(155, 155, 0, 0, 0, 0, action) == 100
     # 肘部不在标准范围内
-    assert score_action(130, 155, 0, 0, 0, action) == 0
+    assert score_action(130, 155, 0, 0, 0, 0, action) == 0
 
 def test_score_action_footwork():
     """测试步伐类动作计分"""
     action = {"cat": "步伐体系", "e": None, "k": (120,145), "sa": None}
     # 膝盖在标准范围内
-    assert score_action(0, 0, 0, 130, 130, action) == 100
+    assert score_action(0, 0, 0, 0, 130, 130, action) == 100
     # 膝盖不在标准范围内
-    assert score_action(0, 0, 0, 110, 130, action) == 0
+    assert score_action(0, 0, 0, 0, 110, 130, action) == 0
 
 def test_score_action_shot():
     """测试击球类动作计分"""
     action = {"cat": "后场技术", "e": (150,175), "k": (145,165), "sa": (30,60)}
     # 所有角度都在标准范围内
-    assert score_action(160, 160, 45, 155, 155, action) == 100
+    assert score_action(160, 160, 45, 45, 155, 155, action) == 100
     # 肘部不在标准范围内
-    assert score_action(130, 160, 45, 155, 155, action) == 0
+    assert score_action(130, 160, 45, 45, 155, 155, action) == 0
     # 膝盖不在标准范围内
-    assert score_action(160, 160, 45, 130, 155, action) == 0
+    assert score_action(160, 160, 45, 45, 130, 155, action) == 0
 
 
 # ═══════════════════════════════════════════════════════
@@ -48,44 +48,44 @@ def test_score_action_boundary_values():
     action = {"cat": "后场技术", "e": (150,175), "k": (145,165), "sa": (30,60)}
 
     # 正好在下边界
-    assert score_action(150, 150, 30, 145, 145, action) == 100
+    assert score_action(150, 150, 30, 30, 145, 145, action) == 100
     # 正好在上边界
-    assert score_action(175, 175, 60, 165, 165, action) == 100
+    assert score_action(175, 175, 60, 60, 165, 165, action) == 100
     # 略低于下边界
-    assert score_action(149, 150, 30, 145, 145, action) == 0
+    assert score_action(149, 150, 30, 30, 145, 145, action) == 0
     # 略高于上边界
-    assert score_action(176, 175, 60, 165, 165, action) == 0
+    assert score_action(176, 175, 60, 60, 165, 165, action) == 0
     # 肩臂略低于下边界
-    assert score_action(150, 150, 29, 145, 145, action) == 0
+    assert score_action(150, 150, 29, 30, 145, 145, action) == 0
     # 肩臂略高于上边界
-    assert score_action(150, 150, 61, 145, 145, action) == 0
+    assert score_action(150, 150, 61, 60, 145, 145, action) == 0
 
 
 def test_score_action_grip_asymmetric_elbows():
     """握拍类：只有一侧肘部不合格则整体不合格"""
     action = {"cat": "握拍与球感", "e": (140,170), "k": None, "sa": None}
     # 右肘合格，左肘不合格
-    assert score_action(155, 130, 0, 0, 0, action) == 0
+    assert score_action(155, 130, 0, 0, 0, 0, action) == 0
     # 左肘合格，右肘不合格
-    assert score_action(130, 155, 0, 0, 0, action) == 0
+    assert score_action(130, 155, 0, 0, 0, 0, action) == 0
 
 
 def test_score_action_footwork_asymmetric_knees():
     """步伐类：只有一侧膝盖不合格则整体不合格"""
     action = {"cat": "步伐体系", "e": None, "k": (120,145), "sa": None}
     # 右膝合格，左膝不合格
-    assert score_action(0, 0, 0, 130, 110, action) == 0
+    assert score_action(0, 0, 0, 0, 130, 110, action) == 0
     # 左膝合格，右膝不合格
-    assert score_action(0, 0, 0, 110, 130, action) == 0
+    assert score_action(0, 0, 0, 0, 110, 130, action) == 0
 
 
 def test_score_action_shot_partial_fail():
     """击球类：单个标准不合格则整体不合格"""
     action = {"cat": "后场技术", "e": (150,175), "k": (145,165), "sa": (30,60)}
     # 肘部合格但肩臂不合格
-    assert score_action(160, 160, 25, 155, 155, action) == 0
+    assert score_action(160, 160, 25, 25, 155, 155, action) == 0
     # 肩臂和肘部合格但膝盖不合格
-    assert score_action(160, 160, 45, 140, 155, action) == 0
+    assert score_action(160, 160, 45, 45, 140, 155, action) == 0
 
 
 # ═══════════════════════════════════════════════════════
@@ -129,7 +129,7 @@ def test_each_skill_can_score_positive():
         k_val = (k_lo + k_hi) / 2 if (k_lo is not None and k_hi is not None) else 140
         sa_val = (sa_lo + sa_hi) / 2 if (sa_lo is not None and sa_hi is not None) else 40
 
-        result = score_action(e_val, e_val, sa_val, k_val, k_val, skill)
+        result = score_action(e_val, e_val, sa_val, sa_val, k_val, k_val, skill)
         assert result == 100, f"Skill '{skill['name']}' (cat: {skill['cat']}) scored {result} with mid-range values"
 
 
@@ -248,7 +248,7 @@ def test_combo_increments_on_correct():
     # 模拟连击递增
     action = {"cat": "后场技术", "e": (150,175), "k": (145,165), "sa": (30,60)}
     for i in range(1, 6):
-        result = score_action(160, 160, 45, 155, 155, action)
+        result = score_action(160, 160, 45, 45, 155, 155, action)
         assert result == 100
         app.combo_count += 1
         app.total_correct += 1
@@ -263,7 +263,7 @@ def test_combo_resets_on_incorrect():
     app.total_correct = 5
 
     action = {"cat": "后场技术", "e": (150,175), "k": (145,165), "sa": (30,60)}
-    result = score_action(100, 160, 45, 155, 155, action)
+    result = score_action(100, 160, 45, 45, 155, 155, action)
     assert result == 0
     app.combo_count = 0  # 重置
 
@@ -465,11 +465,12 @@ def test_hud_angles_structure():
     angles = {
         'right_elbow': 155.0,
         'left_elbow': 160.0,
-        'shoulder_arm': 45.0,
+        'shoulder_arm_right': 45.0,
+        'shoulder_arm_left': 42.0,
         'right_knee': 150.0,
         'left_knee': 148.0
     }
-    for key in ['right_elbow', 'left_elbow', 'shoulder_arm', 'right_knee', 'left_knee']:
+    for key in ['right_elbow', 'left_elbow', 'shoulder_arm_right', 'shoulder_arm_left', 'right_knee', 'left_knee']:
         assert key in angles
         assert isinstance(angles[key], (int, float))
 
@@ -478,11 +479,12 @@ def test_hud_scores_structure():
     scores = {
         'right_elbow': 100,
         'left_elbow': 100,
-        'shoulder_arm': 100,
+        'shoulder_arm_right': 100,
+        'shoulder_arm_left': 100,
         'right_knee': 75,
         'left_knee': 75
     }
-    for key in ['right_elbow', 'left_elbow', 'shoulder_arm', 'right_knee', 'left_knee']:
+    for key in ['right_elbow', 'left_elbow', 'shoulder_arm_right', 'shoulder_arm_left', 'right_knee', 'left_knee']:
         assert key in scores
         assert scores[key] in [0, 40, 50, 75, 80, 100]
 
@@ -498,7 +500,7 @@ def test_all_grip_skills_pass_with_good_angles():
             continue
         e_lo, e_hi = skill["e"]
         mid = (e_lo + e_hi) / 2
-        result = score_action(mid, mid, 0, 0, 0, skill)
+        result = score_action(mid, mid, 0, 0, 0, 0, skill)
         assert result == 100, f"Grip skill '{skill['name']}' failed"
 
 def test_all_footwork_skills_pass_with_good_angles():
@@ -508,7 +510,7 @@ def test_all_footwork_skills_pass_with_good_angles():
             continue
         k_lo, k_hi = skill["k"]
         mid = (k_lo + k_hi) / 2
-        result = score_action(0, 0, 0, mid, mid, skill)
+        result = score_action(0, 0, 0, 0, mid, mid, skill)
         assert result == 100, f"Footwork skill '{skill['name']}' failed"
 
 def test_all_serve_skills_pass_with_good_angles():
@@ -519,7 +521,7 @@ def test_all_serve_skills_pass_with_good_angles():
         e_mid = (skill["e"][0] + skill["e"][1]) / 2
         k_mid = (skill["k"][0] + skill["k"][1]) / 2
         sa_mid = (skill["sa"][0] + skill["sa"][1]) / 2
-        result = score_action(e_mid, e_mid, sa_mid, k_mid, k_mid, skill)
+        result = score_action(e_mid, e_mid, sa_mid, sa_mid, k_mid, k_mid, skill)
         assert result == 100, f"Serve skill '{skill['name']}' failed"
 
 def test_all_front_court_skills_pass_with_good_angles():
@@ -530,7 +532,7 @@ def test_all_front_court_skills_pass_with_good_angles():
         e_mid = (skill["e"][0] + skill["e"][1]) / 2
         k_mid = (skill["k"][0] + skill["k"][1]) / 2
         sa_mid = (skill["sa"][0] + skill["sa"][1]) / 2
-        result = score_action(e_mid, e_mid, sa_mid, k_mid, k_mid, skill)
+        result = score_action(e_mid, e_mid, sa_mid, sa_mid, k_mid, k_mid, skill)
         assert result == 100, f"Front court skill '{skill['name']}' failed"
 
 def test_all_back_court_skills_pass_with_good_angles():
@@ -541,7 +543,7 @@ def test_all_back_court_skills_pass_with_good_angles():
         e_mid = (skill["e"][0] + skill["e"][1]) / 2
         k_mid = (skill["k"][0] + skill["k"][1]) / 2
         sa_mid = (skill["sa"][0] + skill["sa"][1]) / 2
-        result = score_action(e_mid, e_mid, sa_mid, k_mid, k_mid, skill)
+        result = score_action(e_mid, e_mid, sa_mid, sa_mid, k_mid, k_mid, skill)
         assert result == 100, f"Back court skill '{skill['name']}' failed"
 
 def test_all_tactic_skills_pass_with_good_angles():
@@ -550,7 +552,7 @@ def test_all_tactic_skills_pass_with_good_angles():
         if skill["cat"] != "战术意识":
             continue
         k_mid = (skill["k"][0] + skill["k"][1]) / 2
-        result = score_action(0, 0, 0, k_mid, k_mid, skill)
+        result = score_action(0, 0, 0, 0, k_mid, k_mid, skill)
         assert result == 100, f"Tactic skill '{skill['name']}' failed"
 
 def test_all_fitness_skills_pass_with_good_angles():
@@ -559,7 +561,7 @@ def test_all_fitness_skills_pass_with_good_angles():
         if skill["cat"] != "运动素质":
             continue
         k_mid = (skill["k"][0] + skill["k"][1]) / 2
-        result = score_action(0, 0, 0, k_mid, k_mid, skill)
+        result = score_action(0, 0, 0, 0, k_mid, k_mid, skill)
         assert result == 100, f"Fitness skill '{skill['name']}' failed"
 
 
