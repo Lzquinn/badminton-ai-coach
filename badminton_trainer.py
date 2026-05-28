@@ -257,47 +257,79 @@ class UIRenderer:
         draw.text(pos, text, font=font, fill=color)
         return cv2.cvtColor(np.array(img_pil), cv2.COLOR_RGB2BGR)
 
-    def render_hud(self, frame, action_name, elbow_angle, knee_angle,
-                   elbow_score, knee_score, elbow_clr, knee_clr, stats, w, h):
-        """Render minimal HUD overlay — top-left angles, bottom-right stats."""
-        # ── Top-left panel: angles + scores ──
-        panel_w, panel_h = 180, 100
+    def render_hud(self, frame, action_name, angles, scores, stats, w, h):
+        """Render minimal HUD overlay — left-top angles, left-bottom combo, right-bottom stats."""
+        # ── Left-top panel: action name + angles ──
+        panel_w, panel_h = 200, 180
         overlay = frame.copy()
         cv2.rectangle(overlay, (10, 10), (10 + panel_w, 10 + panel_h), (30, 15, 10), -1)
         cv2.addWeighted(overlay, 0.7, frame, 0.3, 0, frame)
-        # Border
         cv2.rectangle(frame, (10, 10), (10 + panel_w, 10 + panel_h), CYAN_DIM, 1)
 
         # Action name (Chinese text - use PIL)
         frame = self._put_text_pil(frame, action_name[:12], (18, 20), self.ft_s, TEXT_SECONDARY)
 
-        # Elbow (English text - use cv2)
-        cv2.putText(frame, f"Elbow", (18, 48),
+        # Right elbow
+        cv2.putText(frame, f"R.Elbow: {int(angles['right_elbow'])}", (18, 48),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.35, TEXT_MUTED, 1, cv2.LINE_AA)
-        cv2.putText(frame, f"{int(elbow_angle)}", (65, 52),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, elbow_clr, 2, cv2.LINE_AA)
-        self._draw_score_bar(frame, 105, 44, 75, elbow_score, elbow_clr)
-        cv2.putText(frame, f"{elbow_score}", (105, 58),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.3, elbow_clr, 1, cv2.LINE_AA)
+        self._draw_score_bar(frame, 18, 55, 150, scores['right_elbow'],
+                             GREEN if scores['right_elbow'] == 100 else RED)
 
-        # Knee (English text - use cv2)
-        cv2.putText(frame, f"Knee", (18, 75),
+        # Left elbow
+        cv2.putText(frame, f"L.Elbow: {int(angles['left_elbow'])}", (18, 75),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.35, TEXT_MUTED, 1, cv2.LINE_AA)
-        cv2.putText(frame, f"{int(knee_angle)}", (65, 79),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, knee_clr, 2, cv2.LINE_AA)
-        self._draw_score_bar(frame, 105, 71, 75, knee_score, knee_clr)
-        cv2.putText(frame, f"{knee_score}", (105, 85),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.3, knee_clr, 1, cv2.LINE_AA)
+        self._draw_score_bar(frame, 18, 82, 150, scores['left_elbow'],
+                             GREEN if scores['left_elbow'] == 100 else RED)
 
-        # ── Bottom-right panel: stats ──
+        # Shoulder-arm
+        cv2.putText(frame, f"Shoulder: {int(angles['shoulder_arm'])}", (18, 102),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.35, TEXT_MUTED, 1, cv2.LINE_AA)
+        self._draw_score_bar(frame, 18, 109, 150, scores['shoulder_arm'],
+                             GREEN if scores['shoulder_arm'] == 100 else RED)
+
+        # Right knee
+        cv2.putText(frame, f"R.Knee: {int(angles['right_knee'])}", (18, 129),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.35, TEXT_MUTED, 1, cv2.LINE_AA)
+        self._draw_score_bar(frame, 18, 136, 150, scores['right_knee'],
+                             GREEN if scores['right_knee'] == 100 else RED)
+
+        # Left knee
+        cv2.putText(frame, f"L.Knee: {int(angles['left_knee'])}", (18, 156),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.35, TEXT_MUTED, 1, cv2.LINE_AA)
+        self._draw_score_bar(frame, 18, 163, 150, scores['left_knee'],
+                             GREEN if scores['left_knee'] == 100 else RED)
+
+        # ── Left-bottom panel: combo + achievements ──
+        combo_x, combo_y = 10, h - 100
+        overlay2 = frame.copy()
+        cv2.rectangle(overlay2, (combo_x, combo_y), (combo_x + 180, h - 10), (30, 15, 10), -1)
+        cv2.addWeighted(overlay2, 0.7, frame, 0.3, 0, frame)
+        cv2.rectangle(frame, (combo_x, combo_y), (combo_x + 180, h - 10), CYAN_DIM, 1)
+
+        # Combo count
+        combo_text = f"{stats['combo']}连击"
+        frame = self._put_text_pil(frame, combo_text, (combo_x + 10, combo_y + 10),
+                                   self.ft_xl, YELLOW)
+
+        # Achievement
+        if stats['achievement']:
+            achievement = ACHIEVEMENTS[stats['achievement']]
+            frame = self._put_text_pil(frame, achievement["name"],
+                                       (combo_x + 10, combo_y + 50), self.ft_s, achievement["color"])
+
+        # Total correct
+        frame = self._put_text_pil(frame, f"总计: {stats['total_correct']}",
+                                   (combo_x + 10, combo_y + 70), self.ft_s, TEXT_MUTED)
+
+        # ── Right-bottom panel: stats ──
         sx = w - 130
         sy = h - 70
-        overlay2 = frame.copy()
-        cv2.rectangle(overlay2, (sx, sy), (w - 10, h - 10), (30, 15, 10), -1)
-        cv2.addWeighted(overlay2, 0.7, frame, 0.3, 0, frame)
+        overlay3 = frame.copy()
+        cv2.rectangle(overlay3, (sx, sy), (w - 10, h - 10), (30, 15, 10), -1)
+        cv2.addWeighted(overlay3, 0.7, frame, 0.3, 0, frame)
         cv2.rectangle(frame, (sx, sy), (w - 10, h - 10), CYAN_DIM, 1)
 
-        swings, steps, fps = stats
+        swings, steps, fps = stats['swings'], stats['steps'], stats['fps']
         cv2.putText(frame, f"Swing: {swings}", (sx + 8, sy + 20),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.4, TEXT_PRIMARY, 1, cv2.LINE_AA)
         cv2.putText(frame, f"Step: {steps}", (sx + 8, sy + 40),
@@ -804,15 +836,22 @@ class App:
                     self.prev_cy = cy_
 
                     # Scoring
-                    e_lo = e_hi = k_lo = k_hi = None
+                    e_lo = e_hi = k_lo = k_hi = sa_lo = sa_hi = None
                     if self.selected:
                         if self.selected["e"]:
                             e_lo, e_hi = self.selected["e"]
                         if self.selected["k"]:
                             k_lo, k_hi = self.selected["k"]
+                        if self.selected["sa"]:
+                            sa_lo, sa_hi = self.selected["sa"]
 
-                    sc, eclr, _ = score_elbow(r_ang, e_lo, e_hi)
-                    fc, kclr, _ = score_knee(avg_knee, k_lo, k_hi)
+                    sc_re, eclr, _ = score_elbow(r_ang, e_lo, e_hi)
+                    sc_le, _, _ = score_elbow(lea, e_lo, e_hi)
+                    sc_sa, _, _ = score_elbow(shoulder_arm, sa_lo, sa_hi)
+                    sc_rk, kclr, _ = score_knee(rka, k_lo, k_hi)
+                    sc_lk, _, _ = score_knee(lka, k_lo, k_hi)
+                    sc = sc_re
+                    fc = sc_rk
 
                     # Combo scoring using score_action
                     if self.selected:
@@ -856,9 +895,29 @@ class App:
 
                     # HUD
                     action_name = self.selected["name"] if self.selected else "Free"
-                    stats = (self.swing_count, self.steps, fps_val)
-                    frame = self.renderer.render_hud(frame, action_name, r_ang, avg_knee,
-                                             sc, fc, eclr, kclr, stats, w, h)
+                    angles = {
+                        'right_elbow': r_ang,
+                        'left_elbow': lea,
+                        'shoulder_arm': shoulder_arm,
+                        'right_knee': rka,
+                        'left_knee': lka
+                    }
+                    scores = {
+                        'right_elbow': sc_re,
+                        'left_elbow': sc_le,
+                        'shoulder_arm': sc_sa,
+                        'right_knee': sc_rk,
+                        'left_knee': sc_lk
+                    }
+                    stats = {
+                        'combo': self.combo_count,
+                        'achievement': self.current_achievement,
+                        'total_correct': self.total_correct,
+                        'swings': self.swing_count,
+                        'steps': self.steps,
+                        'fps': fps_val
+                    }
+                    frame = self.renderer.render_hud(frame, action_name, angles, scores, stats, w, h)
 
                 # Visual feedback effects (outside pose detection block)
                 now_fb = time.time()
