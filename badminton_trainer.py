@@ -96,6 +96,15 @@ for i,(cid,cname,name,e,k,sa) in enumerate(DB):
 CAT_NAMES = {1:"握拍与球感",2:"步伐体系",3:"发球技术",4:"前场技术",5:"后场技术",6:"战术意识",7:"运动素质"}
 CAT_COLORS = {1:(80,200,120),2:(80,160,255),3:(255,180,60),4:(180,100,220),5:(255,90,80),6:(100,120,220),7:(160,130,100)}
 
+# ─── 成就配置 ───
+ACHIEVEMENTS = {
+    5: {"name": "初学者", "badge": "bronze", "color": (205, 127, 50)},
+    10: {"name": "熟练者", "badge": "silver", "color": (192, 192, 192)},
+    20: {"name": "专家", "badge": "gold", "color": (255, 215, 0)},
+    50: {"name": "大师", "badge": "platinum", "color": (229, 228, 226)},
+    100: {"name": "传奇", "badge": "diamond", "color": (185, 242, 255)}
+}
+
 # ─── 工具 ───
 def ang(a,b,c):
     a,b,c=np.array(a,float),np.array(b,float),np.array(c,float)
@@ -468,6 +477,31 @@ class App:
         self.mode_switch_alpha = 0.0
         self.mode_switch_time = 0
         self.mode_switch_mode = 0
+        # Combo system
+        self.combo_count = 0        # 当前连击次数
+        self.max_combo = 0          # 最高连击记录
+        self.total_correct = 0      # 总正确次数
+        self.achievements = {       # 成就解锁状态
+            5: False,
+            10: False,
+            20: False,
+            50: False,
+            100: False
+        }
+        self.current_achievement = None  # 当前最高成就
+
+    def _check_achievements(self):
+        """检查并解锁成就"""
+        for target, unlocked in self.achievements.items():
+            if not unlocked and self.combo_count >= target:
+                self.achievements[target] = True
+                self.current_achievement = target
+                self._show_achievement_animation(target)
+
+    def _show_achievement_animation(self, target):
+        """显示成就解锁动画（打印到控制台）"""
+        ach = ACHIEVEMENTS[target]
+        print(f"🏆 Achievement unlocked: {ach['name']} ({target} combo)!")
 
     def handle_input(self, k):
         """Process keyboard input. Returns False to quit, True to continue."""
@@ -514,6 +548,9 @@ class App:
             self.prev_wx = None
             self.prev_cy = None
             self.center_hist.clear()
+            self.combo_count = 0
+            self.max_combo = 0
+            self.total_correct = 0
             return True
 
         # ── Menu category state ──
@@ -699,6 +736,19 @@ class App:
                     sc, eclr, _ = score_elbow(r_ang, e_lo, e_hi)
                     fc, kclr, _ = score_knee(avg_knee, k_lo, k_hi)
 
+                    # Combo scoring using score_action
+                    if self.selected:
+                        action_score = score_action(r_ang, lea, shoulder_arm, rka, lka, self.selected)
+                        if action_score == 100:  # 符合标准
+                            self.combo_count += 1
+                            self.total_correct += 1
+                            if self.combo_count > self.max_combo:
+                                self.max_combo = self.combo_count
+                            # 检查成就解锁
+                            self._check_achievements()
+                        else:  # 不符合标准
+                            self.combo_count = 0  # 重置为0
+
                     # Angle labels near joints
                     self.renderer.render_angle_label(frame, re_, r_ang, eclr)
                     self.renderer.render_angle_label(frame, le, lea, eclr)
@@ -743,7 +793,7 @@ class App:
         landmarker.close()
         self.cap.release()
         cv2.destroyAllWindows()
-        print(f"Done! Swings:{self.swing_count} Steps:{self.steps}")
+        print(f"Done! Swings:{self.swing_count} Steps:{self.steps} MaxCombo:{self.max_combo} Correct:{self.total_correct}")
 
 
 def main():
