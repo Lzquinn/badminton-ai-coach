@@ -262,6 +262,27 @@ class UIRenderer:
         cv2.putText(frame, f"FPS: {int(fps)}", (sx + 8, sy + 56),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.3, TEXT_MUTED, 1, cv2.LINE_AA)
 
+    def render_mode_switch(self, frame, mode, alpha, w, h):
+        """Render centered mode switch overlay with fade effect."""
+        names = {1: "Swing Mode", 2: "Footwork", 3: "Both"}
+        txt = names.get(mode, "")
+        if alpha <= 0:
+            return
+        # Semi-transparent background
+        overlay = frame.copy()
+        bw, bh = 240, 60
+        cx, cy = w // 2 - bw // 2, h // 2 - bh // 2
+        cv2.rectangle(overlay, (cx, cy), (cx + bw, cy + bh), (30, 15, 10), -1)
+        cv2.addWeighted(overlay, alpha * 0.8, frame, 1 - alpha * 0.8, 0, frame)
+        cv2.rectangle(frame, (cx, cy), (cx + bw, cy + bh), CYAN, 1)
+        # Text
+        font_scale = 0.7
+        text_size = cv2.getTextSize(txt, cv2.FONT_HERSHEY_SIMPLEX, font_scale, 2)[0]
+        tx = cx + (bw - text_size[0]) // 2
+        ty = cy + (bh + text_size[1]) // 2
+        cv2.putText(frame, txt, (tx, ty), cv2.FONT_HERSHEY_SIMPLEX,
+                    font_scale, TEXT_PRIMARY, 2, cv2.LINE_AA)
+
 
 class App:
     def __init__(self, cam=0, video=None):
