@@ -442,6 +442,70 @@ class UIRenderer:
 
         return cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
 
+    def render_flash(self, frame, color, alpha, w, h):
+        """渲染屏幕边缘闪光效果"""
+        overlay = frame.copy()
+        # 上边
+        cv2.rectangle(overlay, (0, 0), (w, 10), color, -1)
+        # 下边
+        cv2.rectangle(overlay, (0, h-10), (w, h), color, -1)
+        # 左边
+        cv2.rectangle(overlay, (0, 0), (10, h), color, -1)
+        # 右边
+        cv2.rectangle(overlay, (w-10, 0), (w, h), color, -1)
+        cv2.addWeighted(overlay, alpha, frame, 1-alpha, 0, frame)
+
+    def render_encouragement(self, frame, text, w, h):
+        """渲染鼓励文字"""
+        # 使用PIL渲染中文
+        img_pil = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+        draw = ImageDraw.Draw(img_pil)
+        # 居中显示
+        bbox = draw.textbbox((0, 0), text, font=self.ft_l)
+        text_width = bbox[2] - bbox[0]
+        x = (w - text_width) // 2
+        y = h // 3
+        draw.text((x, y), text, font=self.ft_l, fill=GREEN)
+        return cv2.cvtColor(np.array(img_pil), cv2.COLOR_RGB2BGR)
+
+    def render_combo_animation(self, frame, combo_count, x, y):
+        """渲染连击计数动画"""
+        if combo_count > 0:
+            # 大字体显示连击数
+            img_pil = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+            draw = ImageDraw.Draw(img_pil)
+            draw.text((x, y), f"{combo_count}连击", font=self.ft_xl, fill=YELLOW)
+            return cv2.cvtColor(np.array(img_pil), cv2.COLOR_RGB2BGR)
+        return frame
+
+    def render_achievement_animation(self, frame, achievement, alpha, w, h):
+        """渲染成就解锁动画"""
+        if achievement is None:
+            return frame
+
+        # 背景变暗
+        overlay = frame.copy()
+        cv2.rectangle(overlay, (0, 0), (w, h), (0, 0, 0), -1)
+        cv2.addWeighted(overlay, alpha * 0.7, frame, 1 - alpha * 0.7, 0, frame)
+
+        # 显示成就徽章
+        badge_w, badge_h = 300, 200
+        cx, cy = w // 2 - badge_w // 2, h // 2 - badge_h // 2
+
+        # 徽章背景
+        cv2.rectangle(frame, (cx, cy), (cx + badge_w, cy + badge_h),
+                      ACHIEVEMENTS[achievement]["color"], -1)
+        cv2.rectangle(frame, (cx, cy), (cx + badge_w, cy + badge_h), WHITE, 2)
+
+        # 成就文字
+        img_pil = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+        draw = ImageDraw.Draw(img_pil)
+        draw.text((cx + 50, cy + 30), f"{achievement}连击", font=self.ft_l, fill=WHITE)
+        draw.text((cx + 50, cy + 70), ACHIEVEMENTS[achievement]["name"], font=self.ft_m, fill=WHITE)
+        draw.text((cx + 50, cy + 110), "成就解锁！", font=self.ft_s, fill=WHITE)
+
+        return cv2.cvtColor(np.array(img_pil), cv2.COLOR_RGB2BGR)
+
 
 class App:
     def __init__(self, cam=0, video=None):
@@ -489,6 +553,16 @@ class App:
             100: False
         }
         self.current_achievement = None  # 当前最高成就
+        # Visual feedback state
+        self.flash_alpha = 0.0           # 闪光透明度
+        self.flash_color = GREEN         # 闪光颜色
+        self.flash_time = 0              # 闪光开始时间
+        self.encouragement_text = ""     # 鼓励文字
+        self.encouragement_alpha = 0.0   # 鼓励文字透明度
+        self.encouragement_time = 0      # 鼓励文字开始时间
+        self.achievement_alpha = 0.0     # 成就动画透明度
+        self.achievement_time = 0        # 成就动画开始时间
+        self.achievement_target = None   # 当前显示的成就
 
     def _check_achievements(self):
         """检查并解锁成就"""
@@ -499,9 +573,13 @@ class App:
                 self._show_achievement_animation(target)
 
     def _show_achievement_animation(self, target):
-        """显示成就解锁动画（打印到控制台）"""
+        """显示成就解锁动画"""
         ach = ACHIEVEMENTS[target]
         print(f"🏆 Achievement unlocked: {ach['name']} ({target} combo)!")
+        # 触发成就动画
+        self.achievement_target = target
+        self.achievement_alpha = 1.0
+        self.achievement_time = time.time()
 
     def handle_input(self, k):
         """Process keyboard input. Returns False to quit, True to continue."""
@@ -744,9 +822,25 @@ class App:
                             self.total_correct += 1
                             if self.combo_count > self.max_combo:
                                 self.max_combo = self.combo_count
+                            # 触发绿色闪光和鼓励文字
+                            self.flash_color = GREEN
+                            self.flash_alpha = 0.6
+                            self.flash_time = time.time()
+                            encouragements = ["很好！", "继续保持！", "完美！", "太棒了！", "标准动作！"]
+                            self.encouragement_text = encouragements[self.combo_count % len(encouragements)]
+                            self.encouragement_alpha = 1.0
+                            self.encouragement_time = time.time()
                             # 检查成就解锁
                             self._check_achievements()
                         else:  # 不符合标准
+                            if self.combo_count > 0:
+                                # 连击中断，触发红色闪光
+                                self.flash_color = RED
+                                self.flash_alpha = 0.4
+                                self.flash_time = time.time()
+                                self.encouragement_text = "调整姿势"
+                                self.encouragement_alpha = 1.0
+                                self.encouragement_time = time.time()
                             self.combo_count = 0  # 重置为0
 
                     # Angle labels near joints
@@ -765,6 +859,38 @@ class App:
                     stats = (self.swing_count, self.steps, fps_val)
                     frame = self.renderer.render_hud(frame, action_name, r_ang, avg_knee,
                                              sc, fc, eclr, kclr, stats, w, h)
+
+                # Visual feedback effects (outside pose detection block)
+                now_fb = time.time()
+                # Flash effect (0.5s duration)
+                if self.flash_alpha > 0:
+                    elapsed_flash = now_fb - self.flash_time
+                    if elapsed_flash < 0.5:
+                        self.flash_alpha = max(0, 0.6 * (1 - elapsed_flash / 0.5))
+                        self.renderer.render_flash(frame, self.flash_color, self.flash_alpha, w, h)
+                    else:
+                        self.flash_alpha = 0
+                # Encouragement text (1.0s duration)
+                if self.encouragement_alpha > 0:
+                    elapsed_enc = now_fb - self.encouragement_time
+                    if elapsed_enc < 1.0:
+                        self.encouragement_alpha = max(0, 1.0 - elapsed_enc / 1.0)
+                        frame = self.renderer.render_encouragement(frame, self.encouragement_text, w, h)
+                    else:
+                        self.encouragement_alpha = 0
+                # Combo animation (persistent while combo > 0)
+                if self.combo_count > 0:
+                    frame = self.renderer.render_combo_animation(frame, self.combo_count, w - 150, 80)
+                # Achievement animation (3s duration)
+                if self.achievement_alpha > 0:
+                    elapsed_ach = now_fb - self.achievement_time
+                    if elapsed_ach < 3.0:
+                        self.achievement_alpha = max(0, 1.0 - elapsed_ach / 3.0)
+                        frame = self.renderer.render_achievement_animation(
+                            frame, self.achievement_target, self.achievement_alpha, w, h)
+                    else:
+                        self.achievement_alpha = 0
+                        self.achievement_target = None
 
                 # Mode switch overlay
                 if self.mode_switch_alpha > 0:
