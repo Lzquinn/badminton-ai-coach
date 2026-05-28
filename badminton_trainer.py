@@ -124,6 +124,34 @@ def score_knee(a,lo,hi):
     if 120<=a<=170: return 75,YELLOW,"Bend"
     return 40,RED,"Straight"
 
+def score_action(right_elbow, left_elbow, shoulder_arm, right_knee, left_knee, action):
+    """根据动作类型和角度标准计算评分"""
+    e_lo, e_hi = action["e"] if action["e"] else (None, None)  # 肘部标准
+    k_lo, k_hi = action["k"] if action["k"] else (None, None)  # 膝盖标准
+    sa_lo, sa_hi = action["sa"] if action["sa"] else (None, None)  # 肩臂标准
+
+    # 根据动作类型判断
+    if action["cat"] == "握拍与球感":
+        # 只看肘部（右肘和左肘）
+        if e_lo and e_hi:
+            right_ok = e_lo <= right_elbow <= e_hi
+            left_ok = e_lo <= left_elbow <= e_hi
+            return 100 if (right_ok and left_ok) else 0
+        return 0
+    elif action["cat"] == "步伐体系":
+        # 只看膝盖（右膝和左膝）
+        if k_lo and k_hi:
+            right_ok = k_lo <= right_knee <= k_hi
+            left_ok = k_lo <= left_knee <= k_hi
+            return 100 if (right_ok and left_ok) else 0
+        return 0
+    else:
+        # 肘部、肩臂和膝盖都要符合
+        elbow_ok = (e_lo <= right_elbow <= e_hi) and (e_lo <= left_elbow <= e_hi) if e_lo and e_hi else False
+        shoulder_ok = (sa_lo <= shoulder_arm <= sa_hi) if sa_lo and sa_hi else False
+        knee_ok = (k_lo <= right_knee <= k_hi) and (k_lo <= left_knee <= k_hi) if k_lo and k_hi else False
+        return 100 if (elbow_ok and shoulder_ok and knee_ok) else 0
+
 def draw_rounded_rect(draw, xy, radius, fill=None, outline=None, width=1):
     """Draw a rounded rectangle on a PIL ImageDraw."""
     x1, y1, x2, y2 = xy
