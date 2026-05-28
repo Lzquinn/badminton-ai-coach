@@ -632,7 +632,7 @@ class App:
 
                     r_ang = ang(rs, re_, rw)
                     lea = ang(ls, le, lw)       # 左肩-左肘-左手腕
-                    shoulder_arm = ang(rs, ls, re)  # 右肩-左肩-右肘
+                    shoulder_arm = ang(rs, ls, re_)  # 右肩-左肩-右肘
                     lka = ang(lh, lk, la)
                     rka = ang(rh, rk, ra)
                     avg_knee = (lka + rka) / 2
