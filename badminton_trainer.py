@@ -176,6 +176,35 @@ class CacheManager:
         return val
 
 
+class UIRenderer:
+    def __init__(self, fonts):
+        self.ft_s, self.ft_m, self.ft_l, self.ft_xl = fonts
+        self.cache = CacheManager()
+
+    def draw_skeleton(self, frame, lm, w, h):
+        """Draw minimal semi-transparent skeleton."""
+        segs = [(RS,RE),(RE,RW),(LS,LE),(LE,LW),(RS,LS),(LH,RH),
+                (RS,RH),(LS,LH),(RH,RK),(RK,RA),(LH,LK),(LK,LA)]
+        # Draw lines with transparency via weighted overlay
+        overlay = frame.copy()
+        for a_, b_ in segs:
+            p1, p2 = get_pt(lm, a_, w, h), get_pt(lm, b_, w, h)
+            cv2.line(overlay, p1, p2, CYAN, 2)
+        cv2.addWeighted(overlay, 0.5, frame, 0.5, 0, frame)
+        # Joint dots
+        for k_ in [RS,RE,RW,LS,LE,LW,LH,RH,LK,RK,LA,RA]:
+            p = get_pt(lm, k_, w, h)
+            cv2.circle(frame, p, 3, WHITE, -1)
+
+    def render_angle_label(self, frame, point, angle, color):
+        """Draw floating angle label near a joint."""
+        txt = f"{int(angle)}"
+        x, y = point[0] + 12, point[1] - 8
+        # Small background rect
+        cv2.rectangle(frame, (x - 2, y - 2), (x + 30, y + 16), (20, 20, 35), -1)
+        cv2.putText(frame, txt, (x, y + 12), cv2.FONT_HERSHEY_SIMPLEX, 0.4, color, 1, cv2.LINE_AA)
+
+
 class App:
     def __init__(self, cam=0, video=None):
         self.cap = cv2.VideoCapture(video if video else cam, cv2.CAP_DSHOW)
